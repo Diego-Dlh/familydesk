@@ -50,8 +50,10 @@ cada `push` a `main` respalda la base y vuelve a compilar la app (~10 min).
 ```powershell
 git add -A
 git commit -m "Lo que cambió"
-git push homelab main
+git push
 ```
+
+`git push` sube el código a GitHub y al homelab a la vez.
 
 - Ver el avance: `ssh usuario@servidor tail -f apps/familydesk/deploy.log`
 - Si la compilación falla, sigue funcionando la versión anterior.
