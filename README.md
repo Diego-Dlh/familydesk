@@ -43,6 +43,22 @@ Datos de prueba de la base local: `Diego` con PIN `2580`, `Ana` con PIN `1357`.
 
 Las fotos se guardan en el volumen `familydesk_uploads`. Para respaldar: `pg_dump` de la base y ese volumen.
 
+## Cambios y despliegue automático
+
+El código vive en git. El servidor tiene un repositorio propio (`~/repos/familydesk.git`):
+cada `push` a `main` respalda la base y vuelve a compilar la app (~10 min).
+
+```powershell
+git add -A
+git commit -m "Lo que cambió"
+git push homelab main
+```
+
+- Ver el avance: `ssh usuario@servidor tail -f apps/familydesk/deploy.log`
+- Si la compilación falla, sigue funcionando la versión anterior.
+- Respaldos de la base: `~/backups` en el servidor (quedan los 30 más recientes).
+- Instalación inicial del servidor (una sola vez): `bash scripts/instalar-git-servidor.sh`.
+
 ## Avisos con Telegram
 
 La app consulta a Telegram (long polling), así que no hace falta HTTPS ni abrir puertos.
