@@ -2,6 +2,8 @@ import "server-only";
 import { db } from "./db";
 import { keyboard, sendNotice, type NoticeButtons } from "./notify";
 import { changeStatus, claimTicket } from "./ticket-service";
+import { addToList, markBought, shoppingList, splitNames } from "./market";
+import { aisle } from "./constants";
 import { escapeHtml, readLinkCode, tg, TelegramError } from "./telegram";
 
 // Escucha los mensajes y botones del bot (long polling) y repite los avisos urgentes.
@@ -11,8 +13,10 @@ type Message = { message_id: number; chat: Chat; text?: string };
 type Update = {
   update_id: number;
   message?: Message;
-  callback_query?: { id: string; from: { id: number }; data?: string; message?: Message };
+  callback_query?: { id: string; from: { id: number }; data?: string; message?: Message & { reply_markup?: Keyboard } };
 };
+
+type Keyboard = { inline_keyboard: { text: string; callback_data: string }[][] };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -49,10 +53,21 @@ async function onMessage(m: Message) {
   }
 
   const known = await db.user.findFirst({ where: { telegramChatId: chatId, active: true } });
+  const text = m.text?.trim() ?? "";
+
+  if (known && /^\/?(lista|mercado)\b/i.test(text)) return sendShoppingList(m.chat.id);
+
+  const want = /^(?:\/?faltan?|se acab[oó]|se acabaron|comprar|anota|\+)\s*:?\s*([\s\S]+)$/i.exec(text)?.[1];
+  if (known && want) {
+    const added = await addToList(known, splitNames(want));
+    await say(m.chat.id, added.length ? `🛒 Anotado: ${escapeHtml(added.join(", "))}` : "No entendí qué falta 🤔");
+    return;
+  }
+
   await say(
     m.chat.id,
     known
-      ? `👋 Hola, ${escapeHtml(known.name)}. Por aquí te aviso cuando haya algo. Para anotar un pendiente, abre la app:\n${process.env.APP_URL ?? ""}`
+      ? `👋 Hola, ${escapeHtml(known.name)}. Por aquí te aviso de los pendientes.\n\n🛒 <b>Mercado</b>\n• Escribe <b>falta leche, pan</b> para anotar.\n• Escribe <b>lista</b> para ver qué comprar y marcarlo.\n\nPara todo lo demás, abre la app:\n${process.env.APP_URL ?? ""}`
       : "👋 Para recibir avisos, abre la app de la casa → <b>Familia</b> → <b>Conectar Telegram</b>.",
   );
 }
@@ -61,6 +76,24 @@ async function onButton(q: NonNullable<Update["callback_query"]>) {
   const answer = (text: string) => tg("answerCallbackQuery", { callback_query_id: q.id, text });
   const me = await db.user.findFirst({ where: { telegramChatId: String(q.from.id), active: true } });
   if (!me) return answer("Primero conecta tu Telegram desde la app");
+
+  const buy = /^buy:([a-z0-9]{10,40})$/.exec(q.data ?? "");
+  if (buy) {
+    const name = await markBought(me, buy[1]);
+    await answer(name ? `🛒 Comprado: ${name}` : "Eso ya estaba comprado");
+    if (q.message?.reply_markup) {
+      const rows = q.message.reply_markup.inline_keyboard
+        .map((r) => r.filter((b) => b.callback_data !== q.data))
+        .filter((r) => r.length > 0);
+      await tg("editMessageReplyMarkup", {
+        chat_id: q.message.chat.id,
+        message_id: q.message.message_id,
+        reply_markup: { inline_keyboard: rows },
+      }).catch(() => {});
+      if (rows.length === 0) await say(q.message.chat.id, "🎉 ¡Compraste todo!");
+    }
+    return;
+  }
 
   const m = /^(take|doing|done):(\d{1,9})$/.exec(q.data ?? "");
   if (!m) return answer("No entendí ese botón");
@@ -96,6 +129,28 @@ async function onButton(q: NonNullable<Update["callback_query"]>) {
       reply_markup: keyboard(next, id),
     }).catch(() => {}); // Telegram da error si los botones no cambiaron
   }
+}
+
+/** La lista del mercado, con un botón por producto para marcarlo comprado. */
+async function sendShoppingList(chatId: number) {
+  const items = (await shoppingList()).slice(0, 60);
+  if (items.length === 0) return say(chatId, "🎉 No falta nada en el mercado.");
+  let last = "";
+  const lines = items.map((p) => {
+    const a = aisle(p.aisle);
+    const head = a.key !== last ? `\n${a.emoji} <b>${escapeHtml(a.label)}</b>\n` : "";
+    last = a.key;
+    return `${head}• ${escapeHtml(p.name)}${p.note ? ` (${escapeHtml(p.note)})` : ""}${p.stock === "LOW" ? " · queda poco" : ""}`;
+  });
+  const buttons = items.map((p) => ({ text: `✅ ${p.name}`.slice(0, 40), callback_data: `buy:${p.id}` }));
+  const rows: Keyboard["inline_keyboard"] = [];
+  for (let i = 0; i < buttons.length; i += 2) rows.push(buttons.slice(i, i + 2));
+  await tg("sendMessage", {
+    chat_id: chatId,
+    text: `🛒 <b>Por comprar (${items.length})</b>\n${lines.join("\n")}\n\nToca lo que vayas comprando:`,
+    parse_mode: "HTML",
+    reply_markup: { inline_keyboard: rows },
+  });
 }
 
 async function poll() {
@@ -184,6 +239,12 @@ export function startTelegramBot() {
   if (started.tgBotStarted) return;
   started.tgBotStarted = true;
   console.log("[telegram] bot iniciado");
+  void tg("setMyCommands", {
+    commands: [
+      { command: "lista", description: "Ver la lista del mercado" },
+      { command: "falta", description: "Anotar algo que se acabó, ej: /falta leche" },
+    ],
+  }).catch(() => {});
   void poll();
   setInterval(() => {
     remindUrgent().catch((e) => console.warn("[telegram] error en recordatorios:", errText(e)));

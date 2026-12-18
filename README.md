@@ -16,6 +16,7 @@ en iPhone como app agregada a la pantalla de inicio, por personas no técnicas.
 | **Todos** (`/todos`) | Todo lo abierto, con filtros: sin dueño, por persona, esperando, listos |
 | **+ Nuevo** (`/nuevo`) | ¿Qué pasa? → urgencia → ¿quién? → Crear. Fotos y "Más opciones" opcionales |
 | **Detalle** (`/p/:id`) | Estado, responsable, urgencia, "esperando", fotos, comentarios e historial |
+| **Mercado** (`/mercado`) | Lo que falta comprar (por pasillo) y lo que hay en casa: Hay · Queda poco · Se acabó |
 | **Familia** (`/familia`) | Integrantes, PIN, conectar Telegram, cerrar sesión |
 
 ## Desarrollo local (Windows, sin Docker)
@@ -41,6 +42,15 @@ La primera vez se abre **Bienvenida** para crear el primer perfil.
 4. Agregarla a Homepage y a Uptime Kuma (`http://IP-DEL-SERVIDOR:8085/login`).
 
 Las fotos se guardan en el volumen `familydesk_uploads`. Para respaldar: `pg_dump` de la base y ese volumen.
+
+## Mercado
+
+- **Anotar:** escribir uno o varios productos separados por comas («leche, pan y huevos»). El pasillo se adivina solo y no se repiten productos (ni por tildes, mayúsculas o plural).
+- **En casa:** cada producto tiene tres botones: ✅ Hay · 🟡 Poco · 🔴 Se acabó. Lo que no está en «Hay» aparece en la lista de compras y en el contador de la pestaña.
+- **En la tienda:** tocar el círculo de lo que se echa al carrito y al final **Ya compré**: todo vuelve a «Hay».
+- **Para empezar:** botón «Cargar productos comunes» (30 productos típicos).
+- **Enviar lista:** la manda por WhatsApp, agrupada por pasillo.
+- **Por Telegram:** escribir `falta leche, pan` para anotar, y `lista` (o `/lista`) para ver lo que falta con un botón por producto para marcarlo comprado.
 
 ## Cambios y despliegue automático
 

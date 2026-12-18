@@ -25,6 +25,7 @@ model User {
   created     Ticket[]   @relation("creator")
   activities  Activity[]
   attachments Attachment[]
+  products    Product[]
 }
 
 enum Priority {
@@ -104,4 +105,33 @@ model Attachment {
   mime       String
   size       Int
   createdAt  DateTime @default(now())
+}
+
+/// ¿Cuánto queda en casa?
+enum Stock {
+  HAVE
+  LOW
+  OUT
+}
+
+/// Producto del mercado. Se reutiliza: cuando se acaba, vuelve a la lista de compras.
+model Product {
+  id          String    @id @default(cuid())
+  name        String
+  /// Nombre normalizado (sin tildes ni mayúsculas) para no repetir productos.
+  key         String    @unique
+  aisle       String    @default("despensa")
+  /// Cantidad o marca, p. ej. "2 kg" o "la deslactosada".
+  note        String?
+  stock       Stock     @default(OUT)
+  /// Marcado en el carrito durante la compra (todavía no confirmado).
+  inCart      Boolean   @default(false)
+  boughtAt    DateTime?
+
+  changedById String?
+  changedBy   User?     @relation(fields: [changedById], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([stock])
 }
