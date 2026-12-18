@@ -1,0 +1,38 @@
+# FamilyDesk en el homelab
+# Uso:  docker compose --env-file .env.homelab up -d --build
+# La app queda en http://IP-DEL-SERVIDOR:8085
+
+services:
+  # Aplica las migraciones de la base y termina.
+  migrate:
+    build:
+      context: .
+      target: builder
+    command: ["npx", "prisma", "migrate", "deploy"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+    restart: "no"
+
+  app:
+    build:
+      context: .
+      target: runner
+    image: familydesk:latest
+    container_name: familydesk
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "8085:3000"
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      SESSION_PASSWORD: ${SESSION_PASSWORD}
+      APP_URL: ${APP_URL:-http://localhost:8085}
+      TZ_APP: ${TZ_APP:-America/Bogota}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+    volumes:
+      - familydesk_uploads:/data/uploads
+    restart: unless-stopped
+
+volumes:
+  familydesk_uploads:

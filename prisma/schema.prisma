@@ -1,0 +1,107 @@
+// Modelo de datos de FamilyDesk: pendientes familiares tipo mesa de ayuda.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Integrante de la familia. Todos son administradores.
+model User {
+  id          String   @id @default(cuid())
+  name        String
+  emoji       String   @default("🙂")
+  color       String   @default("blue")
+  pinHash     String
+  /// Chat privado con el bot de Telegram. null = sin avisos.
+  telegramChatId String? @unique
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  assigned    Ticket[]   @relation("assignee")
+  created     Ticket[]   @relation("creator")
+  activities  Activity[]
+  attachments Attachment[]
+}
+
+enum Priority {
+  URGENT // 🔴 Urgente, hoy
+  WEEK   // 🟠 Esta semana
+  LOW    // 🟢 Cuando se pueda
+}
+
+enum Status {
+  TODO  // Por hacer
+  DOING // Lo estoy haciendo
+  DONE  // ¡Listo!
+}
+
+model Ticket {
+  /// Número visible: CASA-001
+  id          Int       @id @default(autoincrement())
+  title       String
+  description String?
+  priority    Priority  @default(LOW)
+  status      Status    @default(TODO)
+  category    String    @default("casa")
+  /// Marcado como "esperando" (una compra, a alguien, etc.)
+  waiting     Boolean   @default(false)
+  dueDate     DateTime?
+
+  assigneeId  String?
+  assignee    User?     @relation("assignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  createdById String
+  createdBy   User      @relation("creator", fields: [createdById], references: [id])
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  doneAt      DateTime?
+
+  /// Recordatorios enviados mientras sigue urgente y sin empezar.
+  reminders   Int       @default(0)
+  remindedAt  DateTime?
+
+  activities  Activity[]
+  attachments Attachment[]
+
+  @@index([status, priority])
+  @@index([assigneeId, status])
+}
+
+enum ActivityType {
+  CREATED
+  COMMENT
+  STATUS
+  ASSIGN
+  PRIORITY
+  EDIT
+}
+
+/// Historial del pendiente: comentarios y cambios.
+model Activity {
+  id        String       @id @default(cuid())
+  ticketId  Int
+  ticket    Ticket       @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  actorId   String
+  actor     User         @relation(fields: [actorId], references: [id])
+  type      ActivityType
+  body      String
+  createdAt DateTime     @default(now())
+
+  @@index([ticketId, createdAt])
+}
+
+/// Foto adjunta. El archivo vive en UPLOAD_DIR/<id>.jpg
+model Attachment {
+  id         String   @id @default(cuid())
+  ticketId   Int
+  ticket     Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  uploaderId String
+  uploader   User     @relation(fields: [uploaderId], references: [id])
+  mime       String
+  size       Int
+  createdAt  DateTime @default(now())
+}

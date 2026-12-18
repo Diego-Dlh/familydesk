@@ -1,0 +1,4 @@
+# Siempre LF: el servidor es Linux y los .sh se rompen con CRLF.
+* text=auto eol=lf
+*.png binary
+*.ico binary

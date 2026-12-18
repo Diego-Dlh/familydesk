@@ -1,0 +1,13 @@
+node_modules
+.next
+.devdb
+.uploads
+.env
+.env.*
+!.env.example
+.git
+.agents
+.claude
+.windsurf
+skills-lock.json
+src/generated
