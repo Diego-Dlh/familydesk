@@ -28,7 +28,6 @@ npm run dev           # http://localhost:3000
 ```
 
 La primera vez se abre **Bienvenida** para crear el primer perfil.
-Datos de prueba de la base local: `Diego` con PIN `2580`, `Ana` con PIN `1357`.
 
 ## Despliegue en el homelab
 
@@ -78,3 +77,7 @@ La app consulta a Telegram (long polling), así que no hace falta HTTPS ni abrir
 
 Salvo en los recordatorios, nunca se avisa a quien hizo la acción. El título y los comentarios pasan por los servidores de Telegram.
 Solo una copia de la app puede usar el token a la vez: para desarrollo, crear otro bot.
+
+## Licencia
+
+[MIT](LICENSE): úsalo, cámbialo y compártelo libremente.
